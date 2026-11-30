@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor de recursos</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --txt:#e2e8f0; --mut:#94a3b8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --acc:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--txt); padding:20px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:20px; }
+  h1 { margin:0; font-size:1.5rem; }
+  .sub { color:var(--mut); font-size:.9rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+  .card { background:var(--card); border-radius:12px; padding:16px; }
+  .card h2 { margin:0 0 8px; font-size:1rem; color:var(--mut); font-weight:600; }
+  .big { font-size:2rem; font-weight:700; }
+  .bar { height:10px; background:#334155; border-radius:6px; overflow:hidden; margin:8px 0; }
+  .bar > div { height:100%; width:0; background:var(--ok); transition:width .5s, background .5s; }
+  canvas { max-height:180px; }
+  .wide { grid-column:1 / -1; }
+  .cores { display:grid; grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); gap:6px; font-size:.8rem; }
+  .core { background:#334155; border-radius:6px; padding:4px 6px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🖥️ Monitor de recursos del sistema</h1><div class="sub" id="info">Cargando...</div></div>
+  <div class="sub" id="status">●</div>
+</header>
+<div class="grid">
+  <div class="card"><h2>CPU</h2><div class="big" id="cpuV">--%</div><div class="bar"><div id="cpuB"></div></div><div class="sub" id="cpuS"></div></div>
+  <div class="card"><h2>Memoria RAM</h2><div class="big" id="ramV">--%</div><div class="bar"><div id="ramB"></div></div><div class="sub" id="ramS"></div></div>
+  <div class="card"><h2>Disco (/)</h2><div class="big" id="dskV">--%</div><div class="bar"><div id="dskB"></div></div><div class="sub" id="dskS"></div></div>
+  <div class="card"><h2>Red</h2><div class="big" id="netV">--</div><div class="sub" id="netS"></div></div>
+  <div class="card wide"><h2>Uso de CPU y RAM (%)</h2><canvas id="chartUso"></canvas></div>
+  <div class="card wide"><h2>Tráfico de red (KB/s)</h2><canvas id="chartNet"></canvas></div>
+  <div class="card wide"><h2>CPU por núcleo</h2><div class="cores" id="cores"></div></div>
+</div>
+<script>
+const MAX = 30;
+const fmt = b => { const u=['B','KB','MB','GB','TB']; let i=0; while(b>=1024&&i<4){b/=1024;i++;} return b.toFixed(1)+' '+u[i]; };
+const color = p => p<60 ? '#22c55e' : p<85 ? '#f59e0b' : '#ef4444';
+const setBar = (id,p) => { const e=document.getElementById(id); e.style.width=p+'%'; e.style.background=color(p); };
+const mk = (id,datasets,yMax) => new Chart(document.getElementById(id),{type:'line',data:{labels:[],datasets},
+  options:{animation:false,responsive:true,scales:{y:{beginAtZero:true,max:yMax,ticks:{color:'#94a3b8'}},x:{ticks:{color:'#94a3b8',maxTicksLimit:6}}},plugins:{legend:{labels:{color:'#e2e8f0'}}},elements:{point:{radius:0},line:{tension:.3}}}});
+const chartUso = mk('chartUso',[{label:'CPU %',data:[],borderColor:'#38bdf8'},{label:'RAM %',data:[],borderColor:'#a78bfa'}],100);
+const chartNet = mk('chartNet',[{label:'Subida',data:[],borderColor:'#f59e0b'},{label:'Bajada',data:[],borderColor:'#22c55e'}]);
+let prev = null;
+const push = (c,label,vals) => { c.data.labels.push(label); vals.forEach((v,i)=>c.data.datasets[i].data.push(v));
+  if(c.data.labels.length>MAX){c.data.labels.shift(); c.data.datasets.forEach(d=>d.data.shift());} c.update(); };
+async function tick(){
+  try{
+    const d = await (await fetch('/api/stats')).json();
+    const h = Math.floor(d.uptime_s/3600), m = Math.floor(d.uptime_s%3600/60);
+    document.getElementById('info').textContent = `${d.hostname} · ${d.os} · activo ${h}h ${m}m`;
+    document.getElementById('status').innerHTML = '<span style="color:#22c55e">● En línea</span>';
+    document.getElementById('cpuV').textContent = d.cpu.percent+'%'; setBar('cpuB',d.cpu.percent);
+    document.getElementById('cpuS').textContent = `${d.cpu.cores} núcleos · carga: ${d.cpu.load_avg.join(' / ')}`;
+    document.getElementById('ramV').textContent = d.memory.percent+'%'; setBar('ramB',d.memory.percent);
+    document.getElementById('ramS').textContent = `${fmt(d.memory.used)} de ${fmt(d.memory.total)}`;
+    document.getElementById('dskV').textContent = d.disk.percent+'%'; setBar('dskB',d.disk.percent);
+    document.getElementById('dskS').textContent = `${fmt(d.disk.used)} de ${fmt(d.disk.total)}`;
+    document.getElementById('cores').innerHTML = d.cpu.per_core.map((p,i)=>`<div class="core">C${i}: ${p}%</div>`).join('');
+    const t = new Date().toLocaleTimeString();
+    push(chartUso,t,[d.cpu.percent,d.memory.percent]);
+    if(prev){
+      const dt = d.timestamp - prev.timestamp;
+      const up = (d.network.sent-prev.network.sent)/dt/1024, down = (d.network.recv-prev.network.recv)/dt/1024;
+      document.getElementById('netV').textContent = down.toFixed(1)+' KB/s ↓';
+      document.getElementById('netS').textContent = `Subida ${up.toFixed(1)} KB/s · Total enviado ${fmt(d.network.sent)} · recibido ${fmt(d.network.recv)}`;
+      push(chartNet,t,[up,down]);
+    }
+    prev = d;
+  }catch(e){ document.getElementById('status').innerHTML = '<span style="color:#ef4444">● Sin conexión</span>'; }
+}
+tick(); setInterval(tick,2000);
+</script>
+</body>
+</html>
