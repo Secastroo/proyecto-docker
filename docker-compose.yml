@@ -1,0 +1,16 @@
+services:
+  monitor:
+    build: ./monitor
+    container_name: monitor
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    networks:
+      - red_taller
+
+  # ---- Velandia: agregar aquí nginx y node-api ----
+  # ---- Alejo: agregar aquí postgres, pgadmin y jupyter ----
+
+networks:
+  red_taller:
+    driver: bridge
