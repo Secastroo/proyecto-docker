@@ -192,7 +192,42 @@ Prueba bajo carga. Se lanzaron 8 procesos `yes > /dev/null` para saturar 8 de lo
 
 ### 5.2 Servidor web y API Node.js (Velandia)
 
-> PENDIENTE: Velandia envía su texto y capturas (16 a 19).
+**Nginx** sirve la página principal con los datos de los integrantes y actúa como proxy inverso: las peticiones a `/api/` las reenvía al contenedor `node-api`. **Node.js con Express** expone una API JSON y se conecta a PostgreSQL usando el nombre del servicio (`postgres`) como host.
+
+**Tecnologías**
+- Nginx (imagen `nginx:alpine`).
+- Node.js 20 con Express y la librería `pg` (imagen `node:20-alpine`).
+
+**Rutas**
+
+| Ruta | Descripción |
+|---|---|
+| `http://localhost:8080` | Página web servida por Nginx |
+| `http://localhost:8080/api/info` | API a través del proxy de Nginx |
+| `http://localhost:3000/api/info` | API Node.js directa, con datos del proyecto en JSON |
+| `http://localhost:3000/api/db` | Prueba la conexión con PostgreSQL |
+
+**Archivos**
+- `nginx/`: `Dockerfile`, `nginx.conf` e `index.html`.
+- `node-api/`: `Dockerfile`, `package.json` y `server.js`.
+
+**Evidencias**
+
+Contenedores `nginx`, `node-api` y `monitor` en ejecución:
+
+![Contenedores en ejecución](docs/capturas/16-docker-ps-nginx-node.png)
+
+Página servida por Nginx en el puerto 8080:
+
+![Página web de Nginx](docs/capturas/17-nginx-web.png)
+
+Endpoint JSON de la API Node.js en el puerto 3000:
+
+![API Node.js devolviendo JSON](docs/capturas/18-api-info.png)
+
+Nginx reenviando la petición a la API (proxy inverso):
+
+![Prueba del proxy con curl](docs/capturas/19-curl-proxy.png)
 
 ### 5.3 PostgreSQL, pgAdmin y Jupyter Lab (Alejo)
 
