@@ -231,7 +231,51 @@ Nginx reenviando la petición a la API (proxy inverso):
 
 ### 5.3 PostgreSQL, pgAdmin y Jupyter Lab (Alejo)
 
-> PENDIENTE: Alejo envía su texto y capturas (10 a 15).
+Se despliegan tres servicios de datos dentro de la red red_taller: *PostgreSQL* como base de datos, *pgAdmin 4* como administrador gráfico y *Jupyter Lab* para notebooks que consultan la base. Los tres leen sus credenciales del archivo .env.
+
+*Tecnologías*
+- PostgreSQL 16 (imagen postgres:16) con volumen pgdata para que los datos persistan.
+- pgAdmin 4 (imagen dpage/pgadmin4).
+- Jupyter Lab (imagen propia construida desde python:3.12-slim, con psycopg2-binary y pandas).
+
+*Acceso*
+
+| Servicio | URL / Puerto |
+|---|---|
+| PostgreSQL | localhost:5432 (host postgres dentro de la red) |
+| pgAdmin 4 | http://localhost:5050 |
+| Jupyter Lab | http://localhost:8888 |
+
+*Archivos*
+- docker-compose.yml: servicios postgres, pgadmin y jupyter, y el volumen pgdata.
+- jupyter/Dockerfile: construcción de la imagen de Jupyter.
+- jupyter/notebooks/prueba.ipynb: notebook de prueba con conexión a PostgreSQL.
+
+*Evidencias*
+
+Los tres servicios en ejecución:
+
+![Contenedores de base de datos en ejecución](docs/capturas/10-docker-ps-db.png)
+
+Consulta directa a PostgreSQL desde el contenedor:
+
+![Consulta con psql](docs/capturas/11-postgres-psql.png)
+
+Volumen pgdata que garantiza la persistencia de los datos:
+
+![Volumen de PostgreSQL](docs/capturas/12-volumen-pgdata.png)
+
+pgAdmin con el servidor postgres registrado y conectado (host postgres, no localhost):
+
+![pgAdmin conectado a PostgreSQL](docs/capturas/13-pgadmin-conectado.png)
+
+Jupyter Lab con el notebook de prueba:
+
+![Jupyter Lab](docs/capturas/14-jupyter-lab.png)
+
+Notebook consultando PostgreSQL desde Jupyter:
+
+![Consulta desde Jupyter](docs/capturas/15-jupyter-consulta.png)
 
 ## 6. Comandos de administración utilizados
 
